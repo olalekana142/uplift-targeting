@@ -1,0 +1,48 @@
+# ------------------------------------------------------------------
+# Single source of truth for the pipeline. Nothing is hard-coded in src/.
+# ------------------------------------------------------------------
+seed: 42
+
+dataset:
+  name: hillstrom            # hillstrom | criteo
+  # Hillstrom (MineThatData E-Mail Analytics challenge, 2008): 64k rows, randomized.
+  hillstrom_url: "http://www.minethatdata.com/Kevin_Hillstrom_MineThatData_E-MailAnalytics_DataMiningChallenge_2008.03.20.csv"
+  raw_path: "data/raw/hillstrom.csv"
+  processed_path: "data/processed/hillstrom.parquet"
+
+problem:
+  # Treatment = received any e-mail (Mens or Womens) vs No E-Mail (the randomized control).
+  treatment_col: "treatment"
+  # Outcome to lift. 'visit' is the cleanest signal; 'conversion' is sparser; 'spend' is continuous.
+  outcome_col: "visit"
+
+split:
+  test_size: 0.25
+  # Stratify on (treatment, outcome) so both arms keep their base rates in train/test.
+  stratify: true
+
+model:
+  # S-learner won the learner sweep on AUUC for the Hillstrom 'visit' outcome
+  # (see README results table). Swap freely; the rest of the pipeline is agnostic.
+  learner: s_learner        # s_learner | t_learner | x_learner
+  base_estimator: lightgbm  # lightgbm | logistic
+  lightgbm:
+    n_estimators: 300
+    learning_rate: 0.05
+    num_leaves: 31
+    subsample: 0.8
+    colsample_bytree: 0.8
+    min_child_samples: 50
+
+evaluation:
+  # Fractions of the population at which to report uplift@k.
+  k_fractions: [0.1, 0.2, 0.3, 0.5]
+  n_qini_bins: 50
+
+paths:
+  model_out: "models/uplift_model.joblib"
+  metrics_out: "reports/metrics.json"
+  reports_dir: "reports"
+
+serving:
+  budget_threshold: 0.0     # recommend_contact = predicted_uplift > this (tune to budget)
